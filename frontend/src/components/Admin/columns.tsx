@@ -1,9 +1,9 @@
 import type { ColumnDef } from "@tanstack/react-table"
-
 import type { UserPublic } from "@/client"
 import type { DataTableFeatures } from "@/components/Common/DataTable"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
+import { roleLabel } from "./RoleChoices"
 import { UserActionsMenu } from "./UserActionsMenu"
 
 export type UserTableData = UserPublic & {
@@ -40,12 +40,20 @@ export const columns: ColumnDef<DataTableFeatures, UserTableData>[] = [
     ),
   },
   {
-    accessorKey: "is_superuser",
-    header: "Role",
+    accessorKey: "roles",
+    header: "Roles",
     cell: ({ row }) => (
-      <Badge variant={row.original.is_superuser ? "default" : "secondary"}>
-        {row.original.is_superuser ? "Superuser" : "User"}
-      </Badge>
+      <div className="flex flex-wrap gap-1">
+        {row.original.roles.map((role) => (
+          <Badge
+            key={role}
+            variant={role === "superuser" ? "default" : "secondary"}
+          >
+            {roleLabel(role)}
+          </Badge>
+        ))}
+        {!row.original.roles.length && "No active roles"}
+      </div>
     ),
   },
   {

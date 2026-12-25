@@ -20,7 +20,7 @@ const baseItems: Item[] = [
 export function AppSidebar() {
   const { user: currentUser } = useAuth()
 
-  const items = currentUser?.is_superuser
+  const items = currentUser?.can_manage_users
     ? [...baseItems, { icon: Users, title: "Admin", path: "/admin" }]
     : baseItems
 

@@ -1,16 +1,31 @@
 import uuid
 from typing import Any
 
-from sqlmodel import Session, select
+from fastapi import HTTPException
+from sqlmodel import Session, col, select
 
+from app.core.permissions import Role
 from app.core.security import get_password_hash, verify_password
-from app.models import Item, ItemCreate, User, UserCreate, UserUpdate
+from app.models import Item, ItemCreate, RoleRecord, User, UserCreate, UserUpdate
+
+
+def _active_roles(session: Session, roles: list[Role]) -> list[RoleRecord]:
+    records = session.exec(
+        select(RoleRecord).where(col(RoleRecord.code).in_(roles), RoleRecord.is_active)
+    ).all()
+    if len(records) != len(roles):
+        raise HTTPException(status_code=422, detail="Role unavailable")
+    return list(records)
 
 
 def create_user(*, session: Session, user_create: UserCreate) -> User:
     db_obj = User.model_validate(
         user_create, update={"hashed_password": get_password_hash(user_create.password)}
     )
+    roles = user_create.roles or [
+        Role.SUPERUSER if user_create.is_superuser else Role.USER
+    ]
+    db_obj.assigned_roles = _active_roles(session, roles)
     session.add(db_obj)
     session.commit()
     session.refresh(db_obj)
@@ -18,7 +33,17 @@ def create_user(*, session: Session, user_create: UserCreate) -> User:
 
 
 def update_user(*, session: Session, db_user: User, user_in: UserUpdate) -> Any:
-    user_data = user_in.model_dump(exclude_unset=True)
+    user_data = user_in.model_dump(
+        exclude_unset=True, exclude={"roles", "is_superuser"}
+    )
+    if user_in.roles is not None:
+        db_user.assigned_roles = _active_roles(session, user_in.roles)
+    elif user_in.is_superuser is not None:
+        # Legacy clients toggle only this role and cannot erase business roles.
+        records = [r for r in db_user.assigned_roles if r.code != Role.SUPERUSER]
+        if user_in.is_superuser:
+            records.extend(_active_roles(session, [Role.SUPERUSER]))
+        db_user.assigned_roles = records or _active_roles(session, [Role.USER])
     extra_data = {}
     if "password" in user_data:
         password = user_data["password"]

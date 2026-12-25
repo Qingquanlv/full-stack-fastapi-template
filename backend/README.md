@@ -31,6 +31,35 @@ Run backend commands from `./backend/` with `uv run`. Make sure your editor uses
 
 Modify or add SQLModel models for data and SQL tables in `./backend/app/models.py`, API endpoints in `./backend/app/api/`, CRUD (Create, Read, Update, Delete) utils in `./backend/app/crud.py`.
 
+## Roles and permissions
+
+Run `uv run bash scripts/prestart.sh` before serving the updated API. Migration
+`7bb1e3ca8025` assigns each existing account its previous privilege level. It
+replaces the database flag with `role` and `userrole` tables. Coordinate this
+migration with the API upgrade. Downgrading preserves only the active superuser
+flag and discards business role assignments.
+
+JWTs identify accounts. Each request reads active assignments from the database.
+The API still accepts the legacy `is_superuser` flag on administrative writes.
+`GET /api/v1/users/me` exposes active `roles`, the derived `is_superuser` flag
+and `can_manage_users`. Public sign-up always receives the user role.
+
+To add a business role such as a seller, add a stable lowercase code to `Role`
+in [permissions.py](app/core/permissions.py) and declare its explicit grants in
+`ROLE_PERMISSIONS`. Run prestart again to register new codes. It preserves
+disabled roles and existing assignments. Regenerate the client with
+`bash scripts/generate-client.sh` from the repository root, then select roles
+in the admin form or send `{"roles": ["user", "seller"]}` to the admin update
+endpoint. The list replaces the account's assignments.
+
+Use `Depends(require_permission(Permission.ITEM_READ))` to obtain an
+`AccessGrant`. Filter both rows and counts for `Scope.OWN` and call
+`grant.check_owner(record.owner_id)` before returning or changing a record.
+For global operations use `all_records=True`. An all-record grant takes
+precedence over an owner-only grant for the same permission. Missing grants
+deny access. Treat `users:manage` as privileged because it permits assigning
+any active role, including superuser.
+
 ## VS Code
 
 There are already configurations in place to run the backend through the VS Code debugger, so that you can use breakpoints, pause and explore variables, etc.

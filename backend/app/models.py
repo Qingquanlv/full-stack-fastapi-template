@@ -1,8 +1,11 @@
 import uuid
 from datetime import UTC, datetime
+from typing import ClassVar, Self
 
-from pydantic import EmailStr
+from pydantic import EmailStr, model_validator
 from sqlmodel import Field, Relationship, SQLModel
+
+from app.core.permissions import Permission, Role, Scope, scope_for
 
 
 def get_datetime_utc() -> datetime:
@@ -13,12 +16,26 @@ def get_datetime_utc() -> datetime:
 class UserBase(SQLModel):
     email: EmailStr = Field(unique=True, index=True, max_length=255)
     is_active: bool = True
-    is_superuser: bool = False
     full_name: str | None = Field(default=None, max_length=255)
 
 
-# Properties to receive via API on creation
-class UserCreate(UserBase):
+class RoleAssignment(SQLModel):
+    roles: list[Role] | None = Field(default=None, min_length=1)
+    is_superuser: bool | None = None
+
+    @model_validator(mode="after")
+    def check_roles(self) -> Self:
+        if self.roles is not None:
+            if len(set(self.roles)) != len(self.roles):
+                raise ValueError("Duplicate role")
+            if self.is_superuser is not None and self.is_superuser != (
+                Role.SUPERUSER in self.roles
+            ):
+                raise ValueError("Conflicting roles and is_superuser")
+        return self
+
+
+class UserCreate(UserBase, RoleAssignment):
     password: str = Field(min_length=8, max_length=128)
 
 
@@ -29,10 +46,9 @@ class UserRegister(SQLModel):
 
 
 # Properties to receive via API on update, all are optional
-class UserUpdate(SQLModel):
+class UserUpdate(RoleAssignment):
     email: EmailStr | None = Field(default=None, max_length=255)
     is_active: bool | None = None
-    is_superuser: bool | None = None
     full_name: str | None = Field(default=None, max_length=255)
     password: str | None = Field(default=None, min_length=8, max_length=128)
 
@@ -47,16 +63,51 @@ class UpdatePassword(SQLModel):
     new_password: str = Field(min_length=8, max_length=128)
 
 
-# Database model, database table inferred from class name
+class RoleRecord(SQLModel, table=True):
+    __tablename__: ClassVar[str] = "role"
+    code: str = Field(primary_key=True, max_length=64)
+    is_active: bool = True
+
+
+class UserRole(SQLModel, table=True):
+    user_id: uuid.UUID = Field(
+        foreign_key="user.id", ondelete="CASCADE", primary_key=True
+    )
+    role_code: str = Field(
+        foreign_key="role.code", ondelete="CASCADE", primary_key=True, max_length=64
+    )
+
+
 class User(UserBase, table=True):
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     hashed_password: str
     created_at: datetime | None = Field(default_factory=get_datetime_utc)
+    assigned_roles: list[RoleRecord] = Relationship(
+        link_model=UserRole, sa_relationship_kwargs={"lazy": "selectin"}
+    )
+
+    @property
+    def roles(self) -> list[Role]:
+        return sorted(
+            Role(r.code) for r in self.assigned_roles if r.is_active and r.code in Role
+        )
+
+    @property
+    def is_superuser(self) -> bool:
+        return Role.SUPERUSER in self.roles
+
+    @property
+    def can_manage_users(self) -> bool:
+        return scope_for(self.roles, Permission.USER_MANAGE) is Scope.ALL
+
     items: list[Item] = Relationship(back_populates="owner", cascade_delete=True)
 
 
 # Properties to return via API, id is always required
 class UserPublic(UserBase):
+    roles: list[Role]
+    is_superuser: bool
+    can_manage_users: bool
     id: uuid.UUID
     created_at: datetime | None = None
 

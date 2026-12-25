@@ -53,7 +53,7 @@ test.describe("Admin user management", () => {
     await page.getByPlaceholder("Email").fill(email)
     await page.getByPlaceholder("Password").first().fill(password)
     await page.getByPlaceholder("Password").last().fill(password)
-    await page.getByLabel("Is superuser?").check()
+    await page.getByLabel("Superuser", { exact: true }).check()
     await page.getByLabel("Is active?").check()
 
     await page.getByRole("button", { name: "Save" }).click()
@@ -64,6 +64,13 @@ test.describe("Admin user management", () => {
 
     const userRow = page.getByRole("row").filter({ hasText: email })
     await expect(userRow.getByText("Superuser")).toBeVisible()
+    await expect(userRow.getByText("User", { exact: true })).toBeVisible()
+    await userRow.getByRole("button").click()
+    await page.getByRole("menuitem", { name: "Edit User" }).click()
+    await page.getByLabel("Superuser", { exact: true }).uncheck()
+    await page.getByRole("button", { name: "Save" }).click()
+    await expect(userRow.getByText("Superuser")).not.toBeVisible()
+    await expect(userRow.getByText("User", { exact: true })).toBeVisible()
   })
 
   test("Edit a user successfully", async ({ page }) => {

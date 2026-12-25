@@ -159,6 +159,11 @@ export type PrivateUserCreate = {
 };
 
 /**
+ * Role
+ */
+export type Role = 'user' | 'superuser';
+
+/**
  * Token
  */
 export type Token = {
@@ -191,6 +196,14 @@ export type UpdatePassword = {
  */
 export type UserCreate = {
     /**
+     * Roles
+     */
+    roles?: Array<Role> | null;
+    /**
+     * Is Superuser
+     */
+    is_superuser?: boolean | null;
+    /**
      * Email
      */
     email: string;
@@ -198,10 +211,6 @@ export type UserCreate = {
      * Is Active
      */
     is_active?: boolean;
-    /**
-     * Is Superuser
-     */
-    is_superuser?: boolean;
     /**
      * Full Name
      */
@@ -225,13 +234,21 @@ export type UserPublic = {
      */
     is_active?: boolean;
     /**
-     * Is Superuser
-     */
-    is_superuser?: boolean;
-    /**
      * Full Name
      */
     full_name?: string | null;
+    /**
+     * Roles
+     */
+    roles: Array<Role>;
+    /**
+     * Is Superuser
+     */
+    is_superuser: boolean;
+    /**
+     * Can Manage Users
+     */
+    can_manage_users: boolean;
     /**
      * Id
      */
@@ -265,6 +282,14 @@ export type UserRegister = {
  */
 export type UserUpdate = {
     /**
+     * Roles
+     */
+    roles?: Array<Role> | null;
+    /**
+     * Is Superuser
+     */
+    is_superuser?: boolean | null;
+    /**
      * Email
      */
     email?: string | null;
@@ -272,10 +297,6 @@ export type UserUpdate = {
      * Is Active
      */
     is_active?: boolean | null;
-    /**
-     * Is Superuser
-     */
-    is_superuser?: boolean | null;
     /**
      * Full Name
      */
@@ -633,6 +654,24 @@ export type usersRegisterUserResponses = {
 };
 
 export type usersRegisterUserResponse = usersRegisterUserResponses[keyof usersRegisterUserResponses];
+
+export type usersListRolesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/users/roles';
+};
+
+export type usersListRolesResponses = {
+    /**
+     * Response Users-List Roles
+     *
+     * Successful Response
+     */
+    200: Array<Role>;
+};
+
+export type usersListRolesResponse = usersListRolesResponses[keyof usersListRolesResponses];
 
 export type usersDeleteUserData = {
     body?: never;
