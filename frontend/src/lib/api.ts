@@ -144,6 +144,13 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   if (response.status === 401) {
     localStorage.removeItem("access_token")
+    if (
+      typeof window !== "undefined" &&
+      !path.startsWith("/api/v1/login/") &&
+      window.location.pathname !== "/login"
+    ) {
+      window.location.assign("/login")
+    }
   }
 
   if (!response.ok) {
@@ -178,12 +185,6 @@ export const loginApi = {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body,
-    })
-  },
-
-  testToken(): Promise<UserPublic> {
-    return request<UserPublic>("/api/v1/login/test-token", {
-      method: "POST",
     })
   },
 }

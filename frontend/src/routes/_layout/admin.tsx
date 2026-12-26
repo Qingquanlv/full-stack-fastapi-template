@@ -18,7 +18,14 @@ function getUsersQueryOptions() {
 export const Route = createFileRoute("/_layout/admin")({
   component: Admin,
   beforeLoad: async () => {
-    const user = await usersApi.readUserMe()
+    let user: UserPublic
+    try {
+      user = await usersApi.readUserMe()
+    } catch {
+      throw redirect({
+        to: "/login",
+      })
+    }
     if (!user.can_manage_users) {
       throw redirect({
         to: "/",
@@ -28,7 +35,7 @@ export const Route = createFileRoute("/_layout/admin")({
   head: () => ({
     meta: [
       {
-        title: "Admin - FastAPI Template",
+        title: "Admin",
       },
     ],
   }),

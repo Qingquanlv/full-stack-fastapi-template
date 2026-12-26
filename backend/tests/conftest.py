@@ -16,7 +16,6 @@ import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlmodel import Session, SQLModel, delete  # noqa: E402
 
-from app.core.config import settings  # noqa: E402
 from app.core.db import engine, init_db  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Item, User, UserRole  # noqa: E402
@@ -47,8 +46,9 @@ def superuser_token_headers(client: TestClient) -> dict[str, str]:
     return get_superuser_token_headers(client)
 
 
+TEST_USER_EMAIL = "test@example.com"
+
+
 @pytest.fixture(scope="module")
 def normal_user_token_headers(client: TestClient, db: Session) -> dict[str, str]:
-    return authentication_token_from_email(
-        client=client, email=settings.EMAIL_TEST_USER, db=db
-    )
+    return authentication_token_from_email(client=client, email=TEST_USER_EMAIL, db=db)

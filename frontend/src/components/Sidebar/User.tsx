@@ -2,6 +2,7 @@ import { Link as RouterLink } from "@tanstack/react-router"
 import { ChevronsUpDown, LogOut, Settings } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Badge } from "@/components/ui/badge"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,14 +18,16 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import useAuth from "@/hooks/useAuth"
+import type { UserPublic } from "@/lib/api"
 import { getInitials } from "@/utils"
 
 interface UserInfoProps {
-  fullName?: string
+  fullName?: string | null
   email?: string
+  roles?: string[]
 }
 
-function UserInfo({ fullName, email }: UserInfoProps) {
+function UserInfo({ fullName, email, roles }: UserInfoProps) {
   return (
     <div className="flex items-center gap-2.5 w-full min-w-0">
       <Avatar className="size-8">
@@ -32,15 +35,26 @@ function UserInfo({ fullName, email }: UserInfoProps) {
           {getInitials(fullName || "User")}
         </AvatarFallback>
       </Avatar>
-      <div className="flex flex-col items-start min-w-0">
-        <p className="text-sm font-medium truncate w-full">{fullName}</p>
+      <div className="flex flex-col items-start min-w-0 flex-1">
+        <div className="flex items-center gap-1.5 w-full min-w-0">
+          <p className="text-sm font-medium truncate">{fullName || email}</p>
+          {roles?.slice(0, 2).map((role) => (
+            <Badge
+              key={role}
+              variant={role === "superuser" ? "default" : "secondary"}
+              className="px-1.5 py-0 text-[10px] leading-4 shrink-0"
+            >
+              {role}
+            </Badge>
+          ))}
+        </div>
         <p className="text-xs text-muted-foreground truncate w-full">{email}</p>
       </div>
     </div>
   )
 }
 
-export function User({ user }: { user: any }) {
+export function User({ user }: { user?: UserPublic | null }) {
   const { logout } = useAuth()
   const { isMobile, setOpenMobile } = useSidebar()
 
@@ -65,7 +79,11 @@ export function User({ user }: { user: any }) {
               className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
               data-testid="user-menu"
             >
-              <UserInfo fullName={user?.full_name} email={user?.email} />
+              <UserInfo
+                fullName={user.full_name}
+                email={user.email}
+                roles={user.roles}
+              />
               <ChevronsUpDown className="ml-auto size-4 text-muted-foreground" />
             </SidebarMenuButton>
           </DropdownMenuTrigger>
@@ -75,8 +93,12 @@ export function User({ user }: { user: any }) {
             align="end"
             sideOffset={4}
           >
-            <DropdownMenuLabel className="p-0 font-normal">
-              <UserInfo fullName={user?.full_name} email={user?.email} />
+            <DropdownMenuLabel className="p-2 font-normal">
+              <UserInfo
+                fullName={user.full_name}
+                email={user.email}
+                roles={user.roles}
+              />
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <RouterLink to="/settings" onClick={handleMenuClick}>
