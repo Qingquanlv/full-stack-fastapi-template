@@ -1,8 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { z } from "zod"
-
-import { type Role, UsersService } from "@/client"
 import { Checkbox } from "@/components/ui/checkbox"
+import { type Role, rolesApi } from "@/lib/api"
 
 export const roleSelection = z
   .array(z.custom<Role>((code) => typeof code === "string" && code.length > 0))
@@ -21,7 +20,7 @@ export function RoleChoices({
 }) {
   const roles = useQuery({
     queryKey: ["assignableRoles"],
-    queryFn: async () => (await UsersService.listRoles()).data,
+    queryFn: () => rolesApi.listRoles(),
   })
   if (roles.isPending) return <p role="status">Loading roles…</p>
   if (roles.isError) return <p role="alert">Unable to load roles.</p>

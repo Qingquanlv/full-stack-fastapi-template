@@ -1,6 +1,6 @@
 import uuid
 from datetime import UTC, datetime
-from typing import ClassVar, Self
+from typing import Self
 
 from pydantic import EmailStr, model_validator
 from sqlmodel import Field, Relationship, SQLModel
@@ -39,12 +39,6 @@ class UserCreate(UserBase, RoleAssignment):
     password: str = Field(min_length=8, max_length=128)
 
 
-class UserRegister(SQLModel):
-    email: EmailStr = Field(max_length=255)
-    password: str = Field(min_length=8, max_length=128)
-    full_name: str | None = Field(default=None, max_length=255)
-
-
 # Properties to receive via API on update, all are optional
 class UserUpdate(RoleAssignment):
     email: EmailStr | None = Field(default=None, max_length=255)
@@ -63,33 +57,29 @@ class UpdatePassword(SQLModel):
     new_password: str = Field(min_length=8, max_length=128)
 
 
-class RoleRecord(SQLModel, table=True):
-    __tablename__: ClassVar[str] = "role"
-    code: str = Field(primary_key=True, max_length=64)
-    is_active: bool = True
-
-
 class UserRole(SQLModel, table=True):
     user_id: uuid.UUID = Field(
         foreign_key="user.id", ondelete="CASCADE", primary_key=True
     )
-    role_code: str = Field(
-        foreign_key="role.code", ondelete="CASCADE", primary_key=True, max_length=64
-    )
+    role_code: str = Field(primary_key=True, max_length=64)
 
 
 class User(UserBase, table=True):
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     hashed_password: str
     created_at: datetime | None = Field(default_factory=get_datetime_utc)
-    assigned_roles: list[RoleRecord] = Relationship(
-        link_model=UserRole, sa_relationship_kwargs={"lazy": "selectin"}
+    user_roles: list[UserRole] = Relationship(
+        sa_relationship_kwargs={
+            "lazy": "selectin",
+            "cascade": "all, delete-orphan",
+        }
     )
 
     @property
     def roles(self) -> list[Role]:
+        valid_codes = {role.value for role in Role}
         return sorted(
-            Role(r.code) for r in self.assigned_roles if r.is_active and r.code in Role
+            Role(ur.role_code) for ur in self.user_roles if ur.role_code in valid_codes
         )
 
     @property
@@ -100,7 +90,7 @@ class User(UserBase, table=True):
     def can_manage_users(self) -> bool:
         return scope_for(self.roles, Permission.USER_MANAGE) is Scope.ALL
 
-    items: list[Item] = Relationship(back_populates="owner", cascade_delete=True)
+    items: list["Item"] = Relationship(back_populates="owner", cascade_delete=True)
 
 
 # Properties to return via API, id is always required
@@ -170,8 +160,3 @@ class Token(SQLModel):
 # Contents of JWT token
 class TokenPayload(SQLModel):
     sub: str | None = None
-
-
-class NewPassword(SQLModel):
-    token: str
-    new_password: str = Field(min_length=8, max_length=128)

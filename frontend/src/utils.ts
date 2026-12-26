@@ -1,17 +1,10 @@
-import { AxiosError } from "axios"
+import { ApiError } from "@/lib/api"
 
 function extractErrorMessage(err: Error): string {
-  if (err instanceof AxiosError) {
-    const errDetail = (err.response?.data as any)?.detail
-    if (Array.isArray(errDetail) && errDetail.length > 0) {
-      return errDetail[0].msg
-    }
-    if (typeof errDetail === "string") {
-      return errDetail
-    }
-    return err.message
+  if (err instanceof ApiError) {
+    return err.message || "Something went wrong."
   }
-  return "Something went wrong."
+  return err.message || "Something went wrong."
 }
 
 export const handleError = function (this: (msg: string) => void, err: Error) {

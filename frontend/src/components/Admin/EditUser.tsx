@@ -4,7 +4,6 @@ import { Pencil } from "lucide-react"
 import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
-import { type UserPublic, UsersService } from "@/client"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -28,6 +27,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { LoadingButton } from "@/components/ui/loading-button"
 import useCustomToast from "@/hooks/useCustomToast"
+import { type UserPublic, usersApi } from "@/lib/api"
 import { handleError } from "@/utils"
 import { RoleChoices, roleSelection } from "./RoleChoices"
 
@@ -74,8 +74,7 @@ const EditUser = ({ user, onSuccess }: EditUserProps) => {
   })
 
   const mutation = useMutation({
-    mutationFn: (data: Partial<FormData>) =>
-      UsersService.updateUser({ path: { user_id: user.id }, body: data }),
+    mutationFn: (data: Partial<FormData>) => usersApi.updateUser(user.id, data),
     onSuccess: () => {
       showSuccessToast("User updated successfully")
       setIsOpen(false)
