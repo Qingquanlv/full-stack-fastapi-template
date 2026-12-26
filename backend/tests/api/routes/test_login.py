@@ -56,13 +56,47 @@ def test_get_access_token_incorrect_password(client: TestClient) -> None:
 def test_use_access_token(
     client: TestClient, superuser_token_headers: dict[str, str]
 ) -> None:
-    r = client.post(
-        f"{settings.API_V1_STR}/login/test-token",
+    r = client.get(
+        f"{settings.API_V1_STR}/users/me",
         headers=superuser_token_headers,
     )
     result = r.json()
     assert r.status_code == 200
     assert "email" in result
+
+
+def test_deleted_user_token_returns_401(client: TestClient) -> None:
+    orphan_token = security.create_access_token(
+        subject="00000000-0000-0000-0000-000000000001",
+        expires_delta=timedelta(minutes=5),
+    )
+    r = client.get(
+        f"{settings.API_V1_STR}/users/me",
+        headers={"Authorization": f"Bearer {orphan_token}"},
+    )
+    assert r.status_code == 401
+    assert r.headers.get("www-authenticate") == "Bearer"
+
+
+def test_inactive_user_token_returns_403(client: TestClient, db: Session) -> None:
+    inactive_user = User(
+        email=random_email(),
+        hashed_password=get_password_hash(random_lower_string()),
+        is_active=False,
+    )
+    db.add(inactive_user)
+    db.commit()
+    db.refresh(inactive_user)
+    token = security.create_access_token(
+        subject=str(inactive_user.id),
+        expires_delta=timedelta(minutes=5),
+    )
+    r = client.get(
+        f"{settings.API_V1_STR}/users/me",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert r.status_code == 403
+    assert r.json()["detail"] == "Inactive user"
 
 
 def test_invalid_access_token_returns_401(client: TestClient) -> None:

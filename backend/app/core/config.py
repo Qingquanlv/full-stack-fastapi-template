@@ -20,9 +20,22 @@ class Settings(BaseSettings):
     # 60 minutes * 24 hours * 8 days = 8 days
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 8
     FRONTEND_HOST: str = "http://localhost:5173"
+    CORS_ORIGINS: str = ""
     FASTAPI_ENV: str | None = None
 
     DATABASE_URL: str = "sqlite:///./app.db"
+
+    @property
+    def all_cors_origins(self) -> list[str]:
+        origins = [
+            origin.strip().rstrip("/")
+            for origin in self.CORS_ORIGINS.split(",")
+            if origin.strip()
+        ]
+        frontend = self.FRONTEND_HOST.strip().rstrip("/")
+        if frontend and frontend not in origins:
+            origins.insert(0, frontend)
+        return origins
 
     @field_validator("DATABASE_URL", mode="before")
     @classmethod
@@ -37,7 +50,6 @@ class Settings(BaseSettings):
     FIRST_SUPERUSER_PASSWORD: str = "changethis123"
     FIRST_DEMO_USER: EmailStr = "user@example.com"
     FIRST_DEMO_USER_PASSWORD: str = "userpass123"
-    EMAIL_TEST_USER: EmailStr = "test@example.com"
 
     @model_validator(mode="after")
     def _warn_on_default_secret(self) -> Self:
