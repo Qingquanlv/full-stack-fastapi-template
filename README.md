@@ -1,88 +1,72 @@
-# Full Stack FastAPI Template
+# Full-Stack FastAPI + React Starter Template
 
-[![Test Docker Compose](../../actions/workflows/test-docker-compose.yml/badge.svg)](../../actions/workflows/test-docker-compose.yml)
-[![Test Backend](../../actions/workflows/test-backend.yml/badge.svg)](../../actions/workflows/test-backend.yml)
+Lean full-stack starter template designed for Demoso and FastAPI Dev Agent (`fda`), featuring Python 3.11+, FastAPI + SQLModel + Alembic, declarative RBAC, and a Vite + React + Tailwind + shadcn/ui + TanStack Router/Query frontend.
 
-## Technology Stack and Features
+## Quick Start
 
-- ⚡ [**FastAPI**](https://fastapi.tiangolo.com) for the Python backend API.
-  - 🧰 [SQLModel](https://sqlmodel.tiangolo.com) for the Python SQL database interactions (ORM).
-  - 🔍 [Pydantic](https://docs.pydantic.dev), used by FastAPI, for the data validation and settings management.
-  - 💾 [PostgreSQL](https://www.postgresql.org) as the SQL database.
-- 🚀 [React](https://react.dev) for the frontend.
-  - 🧩 Built into the backend application and served by FastAPI on the same domain as the API.
-  - 💃 Using TypeScript, hooks, [Vite](https://vitejs.dev), and other parts of a modern frontend stack.
-  - 🎨 [Tailwind CSS](https://tailwindcss.com) and [shadcn/ui](https://ui.shadcn.com) for the frontend components.
-  - 🤖 An automatically generated frontend client.
-  - 🧪 [Playwright](https://playwright.dev) for end-to-end testing.
-  - 🦇 Dark mode support.
-- ☁️ [FastAPI Cloud](https://fastapicloud.com) for deployment.
-- 🐋 [Docker Compose](https://www.docker.com) for local services and self-hosted deployment.
-  - 📞 [Traefik](https://traefik.io) as a reverse proxy with automatic HTTPS.
-- 🔒 Secure password hashing by default.
-- 🔑 JWT (JSON Web Token) authentication.
-- 📫 Email-based password recovery.
-- ✉️ [React Email](https://react.email) for email templates.
-- 📬 [Mailpit](https://mailpit.axllent.org) for local email testing during development.
-- ✅ Tests with [Pytest](https://pytest.org).
-- 🏭 CI (continuous integration) and CD (continuous deployment) based on GitHub Actions.
+### Backend (Python 3.11+ / `uv`)
 
-### Dashboard Login
+```bash
+uv sync --python 3.11 --dev
+cd backend
+uv run bash scripts/prestart.sh
+uv run uvicorn app.main:app --reload --port 8000
+```
 
-![Dashboard login screenshot](img/login.png)
+- Health checks: `GET /api/v1/health` (`{"status": "ok"}`) and `GET /api/v1/utils/health-check/` (`true`).
+- OpenAPI docs: `http://localhost:8000/docs`.
+- Defaults to local SQLite (`sqlite:///./app.db`) when `DATABASE_URL` is unset; automatically normalizes `postgres://` / `postgresql://` to `postgresql+psycopg://` when PostgreSQL is configured.
 
-### Dashboard - Admin
+### Frontend (Bun / Vite)
 
-![Admin dashboard screenshot](img/dashboard.png)
+```bash
+cd frontend
+bun install
+bun run dev
+```
 
-### Dashboard - Items
+- Vite dev server runs on `http://localhost:5173` and proxies `/api/*` to `VITE_API_PROXY_TARGET` (default `http://127.0.0.1:8000`).
+- Production build emits static files to `frontend/dist/`.
+- Typed API client lives in a single hand-editable file: `frontend/src/lib/api.ts` (native `fetch`, relative `/api/v1/...` base URL, Bearer token auth).
 
-![Items dashboard screenshot](img/dashboard-items.png)
+## Seeded Demo Accounts
 
-### Dashboard - Dark Mode
+`init_db()` (called via `scripts/prestart.sh` and FastAPI lifespan) idempotently seeds two accounts for immediate role testing:
 
-![Dark mode dashboard screenshot](img/dashboard-dark.png)
+| Account | Default Email | Default Password | Roles | Env Overrides |
+| --- | --- | --- | --- | --- |
+| Admin | `admin@example.com` | `changethis123` | `["superuser"]` | `FIRST_SUPERUSER`, `FIRST_SUPERUSER_PASSWORD` |
+| User | `user@example.com` | `userpass123` | `["user"]` | `FIRST_DEMO_USER`, `FIRST_DEMO_USER_PASSWORD` |
 
-### React Email Templates
+## Declarative RBAC Convention
 
-![Email templates screenshot](img/react-email.png)
+Authorization is code-declared and database-assigned, with **no separate `role` FK table**:
 
-### Mailpit - Local Email Testing
+1. **Declare roles & permissions** in [`backend/app/core/permissions.py`](backend/app/core/permissions.py):
+   - `Role(StrEnum)` — role codes (`user`, `superuser`, plus any new business roles like `seller`).
+   - `Permission(StrEnum)` — granular capability strings (`items:read`, `users:manage`, etc.).
+   - `Scope(StrEnum)` — `OWN` (caller's own records) or `ALL` (global access).
+   - `ROLE_PERMISSIONS` — explicit capability matrix mapping each `Role` to `{Permission: Scope}`.
+   - `scope_for(roles, permission)` — computes the effective scope across all assigned roles (`Scope.ALL` takes precedence over `Scope.OWN`; missing grants fail closed).
+2. **Store assignments** in `userrole(user_id, role_code)`:
+   - Composite primary key `(user_id, role_code)` with `FK(user_id -> user.id ON DELETE CASCADE)` and no FK to a separate `role` table.
+   - Adding a new role in `Role(StrEnum)` requires **zero database migration** and is immediately accepted by Pydantic validation and `GET /api/v1/users/roles`.
+   - Unknown role codes in the database fail closed and grant zero permissions.
+3. **Enforce on routes** via [`backend/app/api/deps.py`](backend/app/api/deps.py):
+   - Unauthenticated / invalid / expired JWTs return `401 Unauthorized` with `WWW-Authenticate: Bearer`.
+   - Missing permission or scope mismatch returns `403 Forbidden`.
+   - Use `grant: Annotated[AccessGrant, Depends(require_permission(Permission.ITEM_READ))]` for scoped resources: filter queries when `grant.scope is Scope.OWN` and call `grant.check_owner(record.owner_id)` before returning or mutating a record.
+   - Use `Depends(require_permission(Permission.USER_MANAGE, all_records=True))` for admin-only global endpoints.
 
-![Mailpit screenshot](img/mailpit.png)
+## Verification
 
-### Interactive API Documentation
+```bash
+# Backend (Python 3.11)
+uv run ruff check backend/app backend/tests
+uv run ruff format --check backend/app backend/tests
+uv run mypy backend/app
+uv run pytest -q
 
-![API docs](img/docs.png)
-
-## How to Use It
-
-Click the **Use this template** button at the top of this page to create a new repository.
-
-## Backend Development
-
-Backend docs: [backend/README.md](./backend/README.md).
-
-## Frontend Development
-
-Frontend docs: [frontend/README.md](./frontend/README.md).
-
-## Deployment
-
-FastAPI Cloud deployment: [deployment.md](./deployment.md).
-
-Self-hosted deployment with Docker Compose: [deployment-docker-compose.md](./deployment-docker-compose.md).
-
-## Development
-
-General development docs: [development.md](./development.md).
-
-This includes the local FastAPI and Vite workflow, Docker Compose services, `.env` configuration, and more.
-
-## Release Notes
-
-Check the file [release-notes.md](./release-notes.md).
-
-## License
-
-The Full Stack FastAPI Template is licensed under the terms of the MIT license.
+# Frontend
+cd frontend && bun install --frozen-lockfile && bun run build
+```

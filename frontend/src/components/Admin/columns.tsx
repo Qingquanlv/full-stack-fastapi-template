@@ -1,7 +1,7 @@
 import type { ColumnDef } from "@tanstack/react-table"
-import type { UserPublic } from "@/client"
 import type { DataTableFeatures } from "@/components/Common/DataTable"
 import { Badge } from "@/components/ui/badge"
+import type { UserPublic } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import { roleLabel } from "./RoleChoices"
 import { UserActionsMenu } from "./UserActionsMenu"

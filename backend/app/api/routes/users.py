@@ -11,23 +11,19 @@ from app.api.deps import (
     SessionDep,
     require_permission,
 )
-from app.core.config import settings
 from app.core.permissions import Permission, Role
 from app.core.security import get_password_hash, verify_password
 from app.models import (
     Item,
     Message,
-    RoleRecord,
     UpdatePassword,
     User,
     UserCreate,
     UserPublic,
-    UserRegister,
     UsersPublic,
     UserUpdate,
     UserUpdateMe,
 )
-from app.utils import generate_new_account_email, send_email
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -75,15 +71,6 @@ def create_user(*, session: SessionDep, user_in: UserCreate) -> Any:
         )
 
     user = crud.create_user(session=session, user_create=user_in)
-    if settings.emails_enabled and user_in.email:
-        email_data = generate_new_account_email(
-            email_to=user_in.email, username=user_in.email, password=user_in.password
-        )
-        send_email(
-            email_to=user_in.email,
-            subject=email_data.subject,
-            html_content=email_data.html_content,
-        )
     return user
 
 
@@ -152,32 +139,15 @@ def delete_user_me(session: SessionDep, current_user: CurrentUser) -> Any:
     return Message(message="User deleted successfully")
 
 
-@router.post("/signup", response_model=UserPublic)
-def register_user(session: SessionDep, user_in: UserRegister) -> Any:
-    """
-    Create new user without the need to be logged in.
-    """
-    user = crud.get_user_by_email(session=session, email=user_in.email)
-    if user:
-        raise HTTPException(
-            status_code=400,
-            detail="The user with this email already exists in the system",
-        )
-    user_create = UserCreate.model_validate(user_in)
-    user = crud.create_user(session=session, user_create=user_create)
-    return user
-
-
 @router.get(
     "/roles",
     dependencies=[
         Depends(require_permission(Permission.USER_MANAGE, all_records=True))
     ],
 )
-def list_roles(session: SessionDep) -> list[Role]:
+def list_roles() -> list[Role]:
     """List roles available for assignment."""
-    codes = session.exec(select(RoleRecord.code).where(RoleRecord.is_active)).all()
-    return [role for role in Role if role in codes]
+    return list(Role)
 
 
 @router.get("/{user_id}", response_model=UserPublic)

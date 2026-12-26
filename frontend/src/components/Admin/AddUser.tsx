@@ -4,7 +4,6 @@ import { Plus } from "lucide-react"
 import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
-import { type UserCreate, UsersService } from "@/client"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -28,6 +27,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { LoadingButton } from "@/components/ui/loading-button"
 import useCustomToast from "@/hooks/useCustomToast"
+import { type UserCreate, usersApi } from "@/lib/api"
 import { handleError } from "@/utils"
 import { RoleChoices, roleSelection } from "./RoleChoices"
 
@@ -72,7 +72,7 @@ const AddUser = () => {
   })
 
   const mutation = useMutation({
-    mutationFn: (data: UserCreate) => UsersService.createUser({ body: data }),
+    mutationFn: (data: UserCreate) => usersApi.createUser(data),
     onSuccess: () => {
       showSuccessToast("User created successfully")
       form.reset()

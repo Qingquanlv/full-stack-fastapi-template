@@ -4,8 +4,6 @@ import { Pencil } from "lucide-react"
 import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
-
-import { type ItemPublic, ItemsService } from "@/client"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -28,6 +26,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { LoadingButton } from "@/components/ui/loading-button"
 import useCustomToast from "@/hooks/useCustomToast"
+import { type ItemPublic, itemsApi } from "@/lib/api"
 import { handleError } from "@/utils"
 
 const formSchema = z.object({
@@ -58,8 +57,7 @@ const EditItem = ({ item, onSuccess }: EditItemProps) => {
   })
 
   const mutation = useMutation({
-    mutationFn: (data: FormData) =>
-      ItemsService.updateItem({ path: { id: item.id }, body: data }),
+    mutationFn: (data: FormData) => itemsApi.updateItem(item.id, data),
     onSuccess: () => {
       showSuccessToast("Item updated successfully")
       setIsOpen(false)

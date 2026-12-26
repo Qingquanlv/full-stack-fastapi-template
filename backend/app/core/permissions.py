@@ -21,8 +21,6 @@ class Permission(StrEnum):
     ITEM_DELETE = "items:delete"
     USER_READ = "users:read"
     USER_MANAGE = "users:manage"
-    TEST_EMAIL = "email:test"
-    RECOVERY_PREVIEW = "password-recovery:preview"
 
 
 ROLE_PERMISSIONS: dict[Role, dict[Permission, Scope]] = {
@@ -40,8 +38,6 @@ ROLE_PERMISSIONS: dict[Role, dict[Permission, Scope]] = {
         Permission.ITEM_DELETE: Scope.ALL,
         Permission.USER_READ: Scope.ALL,
         Permission.USER_MANAGE: Scope.ALL,
-        Permission.TEST_EMAIL: Scope.ALL,
-        Permission.RECOVERY_PREVIEW: Scope.ALL,
     },
 }
 

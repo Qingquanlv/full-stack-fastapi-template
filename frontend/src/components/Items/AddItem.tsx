@@ -4,8 +4,6 @@ import { Plus } from "lucide-react"
 import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
-
-import { type ItemCreate, ItemsService } from "@/client"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -28,6 +26,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { LoadingButton } from "@/components/ui/loading-button"
 import useCustomToast from "@/hooks/useCustomToast"
+import { type ItemCreate, itemsApi } from "@/lib/api"
 import { handleError } from "@/utils"
 
 const formSchema = z.object({
@@ -53,7 +52,7 @@ const AddItem = () => {
   })
 
   const mutation = useMutation({
-    mutationFn: (data: ItemCreate) => ItemsService.createItem({ body: data }),
+    mutationFn: (data: ItemCreate) => itemsApi.createItem(data),
     onSuccess: () => {
       showSuccessToast("Item created successfully")
       form.reset()
